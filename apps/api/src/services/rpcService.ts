@@ -131,7 +131,7 @@ export async function runRpc(name: string, args: Record<string, unknown>) {
       externalSalesOfficeId:
         typeof location.externalSalesOfficeId === 'string' && location.externalSalesOfficeId.trim()
           ? location.externalSalesOfficeId.trim()
-          : null,
+          : undefined,
       plantName:
         typeof location.plantName === 'string' && location.plantName.trim()
           ? location.plantName.trim()
@@ -140,7 +140,7 @@ export async function runRpc(name: string, args: Record<string, unknown>) {
       externalPlantId:
         typeof location.externalPlantId === 'string' && location.externalPlantId.trim()
           ? location.externalPlantId.trim()
-          : null,
+          : undefined,
     };
   });
 

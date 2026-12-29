@@ -1,4 +1,7 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { normalizeOptionalExternalId } from './externalId.js';
+
+export const PLANT_EXTERNAL_ID_INDEX = 'externalPlantId_unique_string';
 
 export interface IPlant extends Document {
   id: string;
@@ -6,7 +9,7 @@ export interface IPlant extends Document {
   businessUnitId: string;
   salesOfficeId: string;
   plantCode: string;
-  externalPlantId: string | null;
+  externalPlantId?: string;
   name: string;
   isActive: boolean;
   created_at: string;
@@ -20,7 +23,7 @@ const PlantSchema = new Schema<IPlant>(
     businessUnitId: { type: String, required: true, index: true },
     salesOfficeId: { type: String, required: true, index: true },
     plantCode: { type: String, required: true, unique: true, index: true },
-    externalPlantId: { type: String, default: null, unique: true, sparse: true, index: true },
+    externalPlantId: { type: String, set: normalizeOptionalExternalId },
     name: { type: String, required: true },
     isActive: { type: Boolean, default: true, index: true },
     created_at: { type: String, default: () => new Date().toISOString() },
@@ -35,6 +38,14 @@ PlantSchema.pre('save', function (next) {
 });
 
 PlantSchema.index({ orgId: 1, businessUnitId: 1, salesOfficeId: 1 });
+PlantSchema.index(
+  { externalPlantId: 1 },
+  {
+    name: PLANT_EXTERNAL_ID_INDEX,
+    unique: true,
+    partialFilterExpression: { externalPlantId: { $type: 'string' } },
+  },
+);
 
 export const Plant =
   (mongoose.models['Plant'] as mongoose.Model<IPlant>) ||

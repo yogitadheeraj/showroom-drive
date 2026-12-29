@@ -1,34 +1,37 @@
 /**
  * Seed script: creates (or updates) a superadmin UserRole + Profile for a given email.
  *
- * Usage:
- *   npx tsx src/scripts/seedSuperadmin.ts autoadvantplatform@gmail.com
+ * Usage (from repo root):
+ *   npm run seed:superadmin -w @showroom/api -- autoadvantplatform@gmail.com
  *
- * The Firebase user must already exist (signed up at least once).
- * Run from inside apps/api/.
+ * Uses Firebase Admin + MongoDB credentials from apps/api/.env. Creates the Firebase
+ * user if missing (and prints a password-setup link), then upserts the Mongo role/profile.
+ * Safe to re-run.
  */
 
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { getApps } from 'firebase-admin/app';
 import { env } from '../config/env.js';
 import { initFirebaseAdmin } from '../config/firebaseAdmin.js';
 import { getAuth } from 'firebase-admin/auth';
 import { UserRole } from '../models/UserRole.js';
 import { Profile } from '../models/Profile.js';
 
-const email = process.argv[2] || 'autoadvantplatform@gmail.com';
+const email = (process.argv[2] || 'autoadvantplatform@gmail.com').trim().toLowerCase();
 
 async function main() {
   console.log(`Seeding superadmin for: ${email}`);
+  console.log(`Firebase project: ${env.firebaseProjectId || '(not configured)'}`);
 
   // Connect to MongoDB
   if (!env.mongoUri) throw new Error('MONGODB_URI is not set');
   await mongoose.connect(env.mongoUri);
   console.log('Connected to MongoDB');
 
-  // Initialize Firebase Admin
   initFirebaseAdmin();
+  if (!getApps().length) throw new Error('Firebase Admin credentials are not configured in apps/api/.env');
 
   // Look up Firebase user by email — create if not found
   let firebaseUser: import('firebase-admin/auth').UserRecord;
@@ -38,15 +41,15 @@ async function main() {
   } catch (err: any) {
     if (err?.code === 'auth/user-not-found') {
       console.log('Firebase user not found — creating new user...');
-      const tempPassword = `SuperAdmin@${Math.random().toString(36).slice(2, 10)}!`;
       firebaseUser = await getAuth().createUser({
         email,
         displayName: 'Super Admin',
-        password: tempPassword,
+        password: `${randomBytes(24).toString('base64url')}Aa1!`,
         emailVerified: true,
       });
-      console.log(`Firebase user created. Temporary password: ${tempPassword}`);
-      console.log('Please change this password after first login via Firebase Console or the app.');
+      console.log('Firebase user created ✓');
+      const resetLink = await getAuth().generatePasswordResetLink(email);
+      console.log(`Set the password using this one-time link:\n${resetLink}`);
     } else {
       throw err;
     }
@@ -62,6 +65,9 @@ async function main() {
     { upsert: true, new: true },
   );
   console.log('UserRole set to superadmin ✓');
+
+  await getAuth().setCustomUserClaims(uid, { ...(firebaseUser.customClaims || {}), role: 'superadmin' });
+  console.log('Firebase custom claim role=superadmin set ✓');
 
   // Upsert Profile (no location_id — superadmin is global)
   const now = new Date().toISOString();

@@ -7,6 +7,7 @@ import { initFirebaseAdmin } from './config/firebaseAdmin.js';
 import { attachAuthUser } from './middleware/auth.js';
 import { apiRouter } from './routes/index.js';
 import { Vehicle } from './models/Vehicle.js';
+import { syncOptionalExternalIdIndexes } from './models/externalIdIndexes.js';
 import { processEmailQueues } from './services/emailProcessorService.js';
 import { processExpiredDealerSubscriptions, processExpiringSoonDealerSubscriptions } from './services/subscriptionPolicyService.js';
 import { runTestDriveReminderJobs } from './services/testDriveReminderService.js';
@@ -99,6 +100,12 @@ async function start() {
     await Vehicle.syncIndexes();
   } catch (error) {
     console.warn('[vehicle-indexes] Failed to sync vehicle indexes:', error);
+  }
+
+  try {
+    await syncOptionalExternalIdIndexes();
+  } catch (error) {
+    console.warn('[external-id-indexes] Failed to sync sales office/plant indexes:', error);
   }
 
   // Background email queue processor — runs every 30 seconds
